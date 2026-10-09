@@ -3789,6 +3789,21 @@ typedef enum _sai_switch_attr_t
     SAI_SWITCH_ATTR_BRIDGE_PORT_HW_PROTECTION_SWITCHOVER_NOTIFY,
 
     /**
+     * @brief Set queue of mirrored packets
+     *
+     * This setting will apply to all mirror sessions. The value is the
+     * #SAI_QUEUE_ATTR_INDEX of the egress queue on the monitor port.
+     *
+     * If this attribute is set to a value other than 255, it takes
+     * precedence over #SAI_SWITCH_ATTR_MIRROR_TC.
+     *
+     * @type sai_uint8_t
+     * @flags CREATE_AND_SET
+     * @default 255
+     */
+    SAI_SWITCH_ATTR_MIRROR_QUEUE_INDEX,
+
+    /**
      * @brief End of attributes
      */
     SAI_SWITCH_ATTR_END,
