@@ -327,6 +327,9 @@ typedef enum _sai_acl_action_type_t
     /** Redirect original packet to a destination which can be a port or LAG */
     SAI_ACL_ACTION_TYPE_REDIRECT_ORIGINAL_PACKET = 0x0000003e,
 
+    /** Set egress user metadata source */
+    SAI_ACL_ACTION_TYPE_SET_EGRESS_USER_META_SOURCE = 0x0000003f,
+
     /** Custom range base value */
     SAI_ACL_ACTION_TYPE_CUSTOM_RANGE_BASE = 0x10000000
 
@@ -607,6 +610,33 @@ typedef enum _sai_acl_mirror_copy_type_t
     /** Match packets that are any mirror copy (either ingress or egress) */
     SAI_ACL_MIRROR_COPY_TYPE_INGRESS_OR_EGRESS
 } sai_acl_mirror_copy_type_t;
+
+/**
+ * @brief Ingress user metadata source carried to the egress pipeline
+ */
+typedef enum _sai_user_meta_source_t
+{
+    /** Route destination user metadata */
+    SAI_USER_META_SOURCE_ROUTE_DST,
+
+    /** Neighbor destination user metadata */
+    SAI_USER_META_SOURCE_NEIGHBOR_DST,
+
+    /** FDB destination user metadata */
+    SAI_USER_META_SOURCE_FDB_DST,
+
+    /** VLAN user metadata */
+    SAI_USER_META_SOURCE_VLAN,
+
+    /** ACL user metadata */
+    SAI_USER_META_SOURCE_ACL,
+
+    /** Port user metadata */
+    SAI_USER_META_SOURCE_PORT,
+
+    /** Next hop destination user metadata */
+    SAI_USER_META_SOURCE_NEXT_HOP
+} sai_user_meta_source_t;
 
 /**
  * @brief ACL User Defined Field Attribute ID Range
@@ -3589,9 +3619,25 @@ typedef enum _sai_acl_entry_attr_t
     SAI_ACL_ENTRY_ATTR_ACTION_REDIRECT_ORIGINAL_PACKET = SAI_ACL_ENTRY_ATTR_ACTION_START + 0x3e,
 
     /**
+     * @brief Set egress user metadata source
+     *
+     * This action selects which ingress user metadata source is carried to the
+     * egress pipeline for the packet. The egress ACL stage can match it with the
+     * corresponding user metadata field. This action is applicable when the
+     * device carries only one ingress user metadata source to the egress
+     * pipeline. If no matched ACL entry sets this action, the source is vendor
+     * specific.
+     *
+     * @type sai_acl_action_data_t sai_user_meta_source_t
+     * @flags CREATE_AND_SET
+     * @default disabled
+     */
+    SAI_ACL_ENTRY_ATTR_ACTION_SET_EGRESS_USER_META_SOURCE = SAI_ACL_ENTRY_ATTR_ACTION_START + 0x3f,
+
+    /**
      * @brief End of Rule Actions
      */
-    SAI_ACL_ENTRY_ATTR_ACTION_END = SAI_ACL_ENTRY_ATTR_ACTION_REDIRECT_ORIGINAL_PACKET,
+    SAI_ACL_ENTRY_ATTR_ACTION_END = SAI_ACL_ENTRY_ATTR_ACTION_SET_EGRESS_USER_META_SOURCE,
 
     /**
      * @brief End of ACL Entry attributes
