@@ -87,6 +87,10 @@ sub is_rpc_arg {
     # then remove it from RPC argument list
     return 0 if $self->compare( $self->parent->rpc_return ) and not $self->in;
 
+    # Bulk get returns the attributes, so the statuses (output only)
+    # are returned inside the attribute list
+    return 0 if $self->name eq 'object_statuses' and not $self->in;
+
     return 1;
 }
 

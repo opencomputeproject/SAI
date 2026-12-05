@@ -162,6 +162,8 @@ exception sai_thrift_exception {
 struct sai_thrift_attribute_list_t {
     1: list<sai_thrift_attribute_t> attr_list;
     2: sai_thrift_int32_t attr_count;
+    // Set by bulk get only: the status of every object
+    3: optional list<sai_thrift_status_t> object_statuses;
 }
 [% END -%]
 
