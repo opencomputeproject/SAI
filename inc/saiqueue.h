@@ -324,8 +324,11 @@ typedef enum _sai_queue_attr_t
  */
 typedef enum _sai_queue_stat_t
 {
+    /** Queue stat range start */
+    SAI_QUEUE_STAT_START = 0x00000000,
+
     /** Get/set tx packets count [uint64_t] */
-    SAI_QUEUE_STAT_PACKETS = 0x00000000,
+    SAI_QUEUE_STAT_PACKETS = SAI_QUEUE_STAT_START,
 
     /** Get/set tx bytes count [uint64_t] */
     SAI_QUEUE_STAT_BYTES = 0x00000001,
