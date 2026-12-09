@@ -471,6 +471,9 @@ typedef enum _sai_queue_stat_t
     /** Bytes already in the queue that are discarded when PFC Deadlock Recovery is triggered with SAI_PACKET_ACTION_DROP [uint64_t] */
     SAI_QUEUE_STAT_PFC_DLR_DELETED_BYTES = 0x00000030,
 
+    /** Queue stat range end */
+    SAI_QUEUE_STAT_END,
+
     /** Custom range base value */
     SAI_QUEUE_STAT_CUSTOM_RANGE_BASE = 0x10000000
 
