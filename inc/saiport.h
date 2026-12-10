@@ -3647,6 +3647,17 @@ typedef enum _sai_port_attr_t
     SAI_PORT_ATTR_OPER_STATUS_LATCH,
 
     /**
+     * @brief Vendor-specific port identifier
+     *
+     * Exposes the vendor-defined underlying ASIC logical port identifier
+     * associated with this SAI port object.
+     *
+     * @type sai_uint32_t
+     * @flags READ_ONLY
+     */
+    SAI_PORT_ATTR_VENDOR_PORT_ID,
+
+    /**
      * @brief End of attributes
      */
     SAI_PORT_ATTR_END,
