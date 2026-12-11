@@ -168,6 +168,21 @@ static void sai_thrift_s32_range_t_parse(
 }
 
 /**
+ * @brief Copy Thrift binary MACsec key material (SAK/AUTH_KEY/SALT) into the SAI buffer
+ *
+ * The bytes are forwarded as received and the vendor SAI judges them. Only the
+ * size of the fixed SAI buffer limits the copy, so no memory is overrun.
+ */
+static void sai_thrift_macsec_key_parse(
+        const std::string &thrift_key,
+        uint8_t *key,
+        size_t buffer_len)
+{
+    std::memset(key, 0, buffer_len);
+    std::memcpy(key, thrift_key.data(), thrift_key.size() < buffer_len ? thrift_key.size() : buffer_len);
+}
+
+/**
  * @brief Convert attribute from Thrift to SAI format according to the type
  */
 void convert_attr_thrift_to_sai(
@@ -240,6 +255,18 @@ void convert_attr_thrift_to_sai(
             break;
         case SAI_ATTR_VALUE_TYPE_OBJECT_ID:
             attr->value.oid = thrift_attr.value.oid;
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_SAK:
+            sai_thrift_macsec_key_parse(thrift_attr.value.macsecsak,
+                    attr->value.macsecsak, sizeof(attr->value.macsecsak));
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_AUTH_KEY:
+            sai_thrift_macsec_key_parse(thrift_attr.value.macsecauthkey,
+                    attr->value.macsecauthkey, sizeof(attr->value.macsecauthkey));
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_SALT:
+            sai_thrift_macsec_key_parse(thrift_attr.value.macsecsalt,
+                    attr->value.macsecsalt, sizeof(attr->value.macsecsalt));
             break;
         case SAI_ATTR_VALUE_TYPE_OBJECT_LIST:
             {
@@ -697,6 +724,21 @@ void convert_attr_sai_to_thrift(
             break;
         case SAI_ATTR_VALUE_TYPE_IP_ADDRESS:
             sai_ip_address_t_to_thrift(thrift_attr.value.ipaddr, attr.value.ipaddr);
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_SAK:
+            thrift_attr.value.__set_macsecsak(std::string(
+                        reinterpret_cast<const char *>(attr.value.macsecsak),
+                        sizeof(attr.value.macsecsak)));
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_AUTH_KEY:
+            thrift_attr.value.__set_macsecauthkey(std::string(
+                        reinterpret_cast<const char *>(attr.value.macsecauthkey),
+                        sizeof(attr.value.macsecauthkey)));
+            break;
+        case SAI_ATTR_VALUE_TYPE_MACSEC_SALT:
+            thrift_attr.value.__set_macsecsalt(std::string(
+                        reinterpret_cast<const char *>(attr.value.macsecsalt),
+                        sizeof(attr.value.macsecsalt)));
             break;
         case SAI_ATTR_VALUE_TYPE_IP_PREFIX:
             sai_ip_prefix_t_to_thrift(thrift_attr.value.ipprefix, attr.value.ipprefix);

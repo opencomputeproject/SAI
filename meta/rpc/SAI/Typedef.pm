@@ -52,6 +52,10 @@ sub thrift_def {
     # with string - only for ip/mac addresses
     $name = 'string' if $self->name =~ /(ip\d+|mac)_t$/;
 
+    # MACsec key material is a fixed-size byte array (e.g. uint8_t[32]);
+    # doxygen drops the array size, which would make it a single i8.
+    $name = 'binary' if $self->name =~ /^sai_macsec_(?:sak|auth_key|salt)_t$/;
+
     croak colored(
         'Circular type dependency '
           . $name . ' -> '
