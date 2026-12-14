@@ -410,6 +410,29 @@ typedef enum _sai_buffer_pool_attr_t
     SAI_BUFFER_POOL_ATTR_SELECTIVE_COUNTER_LIST,
 
     /**
+     * @brief Guaranteed (reserved) portion of this buffer pool, in bytes.
+     *
+     * This amount is reserved exclusively for this pool and cannot be
+     * consumed by other pools, even when the sum of all buffer pool sizes
+     * exceeds SAI_SWITCH_ATTR_TOTAL_BUFFER_SIZE (i.e. when pools are
+     * oversubscribed against the shared buffer).
+     *
+     * A value of 0 means the reserved portion is derived implicitly from
+     * the objects attached to this pool: for an ingress pool it equals the
+     * sum of the reserved sizes of all ingress priority groups attached to
+     * the pool, and for an egress pool it equals the sum of the reserved
+     * sizes of all queues attached to the pool.
+     *
+     * This reserved amount is a subset of SAI_BUFFER_POOL_ATTR_SIZE, not
+     * in addition to it.
+     *
+     * @type sai_uint64_t
+     * @flags CREATE_AND_SET
+     * @default 0
+     */
+    SAI_BUFFER_POOL_ATTR_RESERVED_BUFFER_SIZE,
+
+    /**
      * @brief End of attributes
      */
     SAI_BUFFER_POOL_ATTR_END,
