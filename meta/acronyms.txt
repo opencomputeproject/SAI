@@ -103,6 +103,7 @@ L2MC - Layer 2 Multi Cast
 L3 - Layer 3
 LAG - Link Aggregation Group
 LDP - Label Distribution Protocol
+LLDP - Link Layer Discovery Protocol
 LLR - Link Layer Retry
 LPM - Longest Prefix Match
 LSP - Label Switched Path

@@ -320,6 +320,46 @@ typedef enum _sai_poe_port_attr_t
     SAI_POE_PORT_ATTR_STATUS,
 
     /**
+     * @brief Power negotiation source
+     *
+     * Operator policy selecting which mechanism drives power negotiation
+     * on the port.
+     *
+     * @type sai_poe_port_power_negotiation_source_t
+     * @flags CREATE_AND_SET
+     * @default SAI_POE_PORT_POWER_NEGOTIATION_SOURCE_PHYSICAL_CLASSIFICATION
+     */
+    SAI_POE_PORT_ATTR_POWER_NEGOTIATION_SOURCE,
+
+    /**
+     * @brief Power dynamic request
+     *
+     * Requested allocation, in MILLI watts. Default is
+     * min(#SAI_POE_PORT_ATTR_POWER_LIMIT, physical classification).
+     * After a set, the request is min(#SAI_POE_PORT_ATTR_POWER_LIMIT,
+     * the set milliwatt value).
+     *
+     * @type sai_uint32_t
+     * @flags CREATE_AND_SET
+     * @default internal
+     */
+    SAI_POE_PORT_ATTR_POWER_DYNAMIC_REQUEST,
+
+    /**
+     * @brief Power allocated
+     *
+     * Hardware-granted active allocation, in MILLI watts. Always readable:
+     * reports the classification grant when
+     * #SAI_POE_PORT_ATTR_POWER_NEGOTIATION_SOURCE is
+     * #SAI_POE_PORT_POWER_NEGOTIATION_SOURCE_PHYSICAL_CLASSIFICATION, or what
+     * hardware granted after a dynamic request.
+     *
+     * @type sai_uint32_t
+     * @flags READ_ONLY
+     */
+    SAI_POE_PORT_ATTR_POWER_ALLOCATED,
+
+    /**
      * @brief End of attributes
      */
     SAI_POE_PORT_ATTR_END,

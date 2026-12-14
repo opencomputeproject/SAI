@@ -1536,6 +1536,26 @@ typedef struct _sai_poe_port_power_consumption_t
 } sai_poe_port_power_consumption_t;
 
 /**
+ * @brief POE port power negotiation source
+ *
+ * Selects which mechanism drives power negotiation on the port.
+ */
+typedef enum _sai_poe_port_power_negotiation_source_t
+{
+    /** IEEE 802.3af/at/bt physical-layer classification determined the outcome */
+    SAI_POE_PORT_POWER_NEGOTIATION_SOURCE_PHYSICAL_CLASSIFICATION,
+
+    /**
+     * @brief Dynamic power request determined the outcome
+     *
+     * For example an LLDP exchange, or an operator-programmed
+     * allocation.
+     */
+    SAI_POE_PORT_POWER_NEGOTIATION_SOURCE_DYNAMIC_REQUEST,
+
+} sai_poe_port_power_negotiation_source_t;
+
+/**
  * @brief Enum defining MPLS out segment type
  */
 typedef enum _sai_outseg_type_t
