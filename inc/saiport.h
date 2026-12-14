@@ -4616,6 +4616,19 @@ typedef enum _sai_port_stat_t
     /** SAI port stat PTP peer delay response followup timeouts */
     SAI_PORT_STAT_PTP_PDELAY_RESP_FOLLOWUP_TIMEOUT_COUNT,
 
+    /**
+     * @brief SAI port stat if in multicast discards
+     *
+     * Number of multicast packets received on the port that were discarded
+     * by the multicast forwarding decision, for example because the IP
+     * multicast route lookup missed. Discards that are not specific to
+     * multicast forwarding, for example VLAN membership checks, ACL drop
+     * actions, or flooding with no eligible egress port, are not counted.
+     * They are counted in SAI_PORT_STAT_IF_IN_DISCARDS. Every packet counted
+     * here is also counted in SAI_PORT_STAT_IF_IN_DISCARDS.
+     */
+    SAI_PORT_STAT_IF_IN_MULTICAST_DISCARDS,
+
     /** Port stat range end */
     SAI_PORT_STAT_END,
 
