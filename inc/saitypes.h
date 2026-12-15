@@ -310,6 +310,7 @@ typedef enum _sai_object_type_t
     SAI_OBJECT_TYPE_TAM_EVENT_LEARN_ENTRY    = 120,
     SAI_OBJECT_TYPE_FW                       = 121,
     SAI_OBJECT_TYPE_PTP_PDELAY               = 122,
+    SAI_OBJECT_TYPE_TAM_FLOW_AUTO_LEARN_PROFILE = 123,
 
     /** Must remain in last position */
     SAI_OBJECT_TYPE_MAX,
@@ -1169,6 +1170,28 @@ typedef enum _sai_tam_bind_point_type_t
     SAI_TAM_BIND_POINT_TYPE_BSP,
 
 } sai_tam_bind_point_type_t;
+
+/**
+ * @brief TAM per-flow auto-learn overflow policy
+ *
+ * Attribute data for SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_OVERFLOW_POLICY.
+ */
+typedef enum _sai_tam_flow_auto_learn_profile_overflow_policy_t
+{
+    /**
+     * @brief Preserve existing flows; reject the new flow
+     *
+     * Flows already being tracked continue unchanged. Visibility of the
+     * new flow is lost until aging frees capacity, and
+     * SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_FAILURES is incremented.
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_OVERFLOW_POLICY_REJECT_NEW,
+
+    /*
+     * This enum can be extended with additional values in future
+     * proposals as vendor capabilities converge.
+     */
+} sai_tam_flow_auto_learn_profile_overflow_policy_t;
 
 /**
  * @brief Attribute data for SAI_PREFIX_COMPRESSION_TABLE_ATTR_STAGE

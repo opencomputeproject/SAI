@@ -3789,6 +3789,35 @@ typedef enum _sai_switch_attr_t
     SAI_SWITCH_ATTR_BRIDGE_PORT_HW_PROTECTION_SWITCHOVER_NOTIFY,
 
     /**
+     * @brief Hardware autonomous flow learning profile
+     *
+     * References a SAI_OBJECT_TYPE_TAM_FLOW_AUTO_LEARN_PROFILE object that
+     * configures hardware autonomous flow learning. When non-null, the
+     * implementation autonomously identifies new flows from live traffic
+     * and populates them into every FLOW tel_type configured on the
+     * switch, uniformly; auto-learn behavior is not independently
+     * configurable per tel_type. When null (the default), only flows
+     * explicitly bound via ACL entries with
+     * SAI_ACL_ENTRY_ATTR_ACTION_TAM_OBJECT populate FLOW tel_types; the
+     * implementation does not autonomously identify new flows.
+     *
+     * Binding a non-null profile is the enable signal; there is no
+     * separate enable attribute. The handling of flows that were already
+     * being tracked at the moment this attribute transitions to
+     * SAI_NULL_OBJECT_ID is implementation-defined.
+     *
+     * Only one profile can be bound to the switch at a time. Same shape
+     * as SAI_SWITCH_ATTR_ARS_PROFILE / sai_ars_profile_attr_t.
+     *
+     * @type sai_object_id_t
+     * @flags CREATE_AND_SET
+     * @objects SAI_OBJECT_TYPE_TAM_FLOW_AUTO_LEARN_PROFILE
+     * @allownull true
+     * @default SAI_NULL_OBJECT_ID
+     */
+    SAI_SWITCH_ATTR_TAM_FLOW_AUTO_LEARN_PROFILE,
+
+    /**
      * @brief End of attributes
      */
     SAI_SWITCH_ATTR_END,
