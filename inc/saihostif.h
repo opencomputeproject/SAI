@@ -291,7 +291,12 @@ typedef enum _sai_hostif_trap_type_t
     /** Default packet action is forward */
     SAI_HOSTIF_TRAP_TYPE_OSPF = 0x00002003,
 
-    /** Default packet action is forward */
+    /**
+     * @brief PIM control traffic
+     *
+     * Not valid when SAI_HOSTIF_TRAP_TYPE_PIMV4 or SAI_HOSTIF_TRAP_TYPE_PIMV6 is created.
+     * (default packet action is forward)
+     */
     SAI_HOSTIF_TRAP_TYPE_PIM = 0x00002004,
 
     /** Default packet action is forward */
@@ -369,6 +374,28 @@ typedef enum _sai_hostif_trap_type_t
      * (default packet action is trap)
      */
     SAI_HOSTIF_TRAP_TYPE_NEIGHBOR_MISS = 0x00002015,
+
+    /**
+     * @brief IP multicast packets that fail Reverse Path Forwarding (RPF) check
+     * (default packet action is drop)
+     */
+    SAI_HOSTIF_TRAP_TYPE_IPMC_RPF_FAIL = 0x00002016,
+
+    /**
+     * @brief IPv4 PIM control traffic (IP protocol 103)
+     *
+     * SAI_HOSTIF_TRAP_TYPE_PIM is not valid when this trap is created.
+     * (default packet action is forward)
+     */
+    SAI_HOSTIF_TRAP_TYPE_PIMV4 = 0x00002017,
+
+    /**
+     * @brief IPv6 PIM control traffic (IP protocol 103)
+     *
+     * SAI_HOSTIF_TRAP_TYPE_PIM is not valid when this trap is created.
+     * (default packet action is forward)
+     */
+    SAI_HOSTIF_TRAP_TYPE_PIMV6 = 0x00002018,
 
     /** Router traps custom range start */
     SAI_HOSTIF_TRAP_TYPE_ROUTER_CUSTOM_RANGE_BASE = 0x00003000,

@@ -142,6 +142,7 @@ PCS - Physical Coding Sublayer
 PD - Powered Device
 PFC - Priority Flow Control
 PHP - Penultimate Hop Pop
+PIM - Protocol Independent Multicast
 PIR - Peak Information Rate
 PMD - Physical Medium Dependent
 PMOS - P-channel Metal Oxide Semiconductor
