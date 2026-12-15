@@ -2687,6 +2687,123 @@ typedef sai_status_t (*sai_get_tam_counter_subscription_attribute_fn)(
         _Inout_ sai_attribute_t *attr_list);
 
 /**
+ * @brief Attribute id for TAM flow auto-learn profile
+ */
+typedef enum _sai_tam_flow_auto_learn_profile_attr_t
+{
+    /**
+     * @brief Start of Attributes
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_START,
+
+    /**
+     * @brief Aging time in seconds for HW-learned flows
+     *
+     * A HW-learned flow idle longer than this is eligible for reclaim.
+     * A value of 0 disables idle aging: HW-learned flows are not reclaimed
+     * for being idle and are released only when the profile is unbound or
+     * removed. The default is 10 seconds. An implementation that cannot support
+     * the requested value returns SAI_STATUS_INVALID_ATTR_VALUE_0.
+     *
+     * @type sai_uint32_t
+     * @flags CREATE_AND_SET
+     * @default 10
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_AGING_TIME = SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_START,
+
+    /**
+     * @brief Overflow policy for HW-learned flows
+     *
+     * Operator intent for how an implementation behaves when it cannot
+     * admit a newly seen flow because per-flow auto-learn capacity is
+     * exhausted. The cause of overflow is implementation-specific; the
+     * policy response is expressed as an observable outcome.
+     *
+     * SAI_TAM_FLOW_AUTO_LEARN_PROFILE_OVERFLOW_POLICY_REJECT_NEW is the default and is the
+     * baseline behavior every implementation supports. An implementation
+     * that cannot honor a requested policy returns
+     * SAI_STATUS_ATTR_NOT_SUPPORTED_0 on set.
+     *
+     * @type sai_tam_flow_auto_learn_profile_overflow_policy_t
+     * @flags CREATE_AND_SET
+     * @default SAI_TAM_FLOW_AUTO_LEARN_PROFILE_OVERFLOW_POLICY_REJECT_NEW
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_OVERFLOW_POLICY,
+
+    /**
+     * @brief Count of flow learn attempts rejected due to capacity exhaustion
+     *
+     * @type sai_uint64_t
+     * @flags READ_ONLY
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_FAILURES,
+
+    /**
+     * @brief End of Attributes
+     */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_END,
+
+    /** Custom range base value */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_CUSTOM_RANGE_START = 0x10000000,
+
+    /** End of custom range base */
+    SAI_TAM_FLOW_AUTO_LEARN_PROFILE_ATTR_CUSTOM_RANGE_END
+
+} sai_tam_flow_auto_learn_profile_attr_t;
+
+/**
+ * @brief Create a TAM flow auto-learn profile
+ *
+ * @param[out] tam_flow_auto_learn_profile_id TAM flow auto-learn profile object Id
+ * @param[in] switch_id Switch object id
+ * @param[in] attr_count Number of attributes
+ * @param[in] attr_list Array of attributes
+ *
+ * @return #SAI_STATUS_SUCCESS on success, failure status code on error
+ */
+typedef sai_status_t (*sai_create_tam_flow_auto_learn_profile_fn)(
+        _Out_ sai_object_id_t *tam_flow_auto_learn_profile_id,
+        _In_ sai_object_id_t switch_id,
+        _In_ uint32_t attr_count,
+        _In_ const sai_attribute_t *attr_list);
+
+/**
+ * @brief Delete a specified TAM flow auto-learn profile
+ *
+ * @param[in] tam_flow_auto_learn_profile_id TAM flow auto-learn profile object id
+ *
+ * @return #SAI_STATUS_SUCCESS on success, failure status code on error
+ */
+typedef sai_status_t (*sai_remove_tam_flow_auto_learn_profile_fn)(
+        _In_ sai_object_id_t tam_flow_auto_learn_profile_id);
+
+/**
+ * @brief Set value for a specified TAM flow auto-learn profile attribute
+ *
+ * @param[in] tam_flow_auto_learn_profile_id TAM flow auto-learn profile object id
+ * @param[in] attr Attribute
+ *
+ * @return #SAI_STATUS_SUCCESS on success, failure status code on error
+ */
+typedef sai_status_t (*sai_set_tam_flow_auto_learn_profile_attribute_fn)(
+        _In_ sai_object_id_t tam_flow_auto_learn_profile_id,
+        _In_ const sai_attribute_t *attr);
+
+/**
+ * @brief Get values for specified TAM flow auto-learn profile attributes
+ *
+ * @param[in] tam_flow_auto_learn_profile_id TAM flow auto-learn profile object id
+ * @param[in] attr_count Number of attributes
+ * @param[inout] attr_list Array of attributes
+ *
+ * @return #SAI_STATUS_SUCCESS on success, failure status code on error
+ */
+typedef sai_status_t (*sai_get_tam_flow_auto_learn_profile_attribute_fn)(
+        _In_ sai_object_id_t tam_flow_auto_learn_profile_id,
+        _In_ uint32_t attr_count,
+        _Inout_ sai_attribute_t *attr_list);
+
+/**
  * @brief TAM event callback
  *
  * @count attr_list[attr_count]
@@ -3058,78 +3175,83 @@ typedef struct _sai_tam_api_t
     /**
      * @brief SAI TAM v1 API set
      */
-    sai_create_tam_fn                              create_tam;
-    sai_remove_tam_fn                              remove_tam;
-    sai_set_tam_attribute_fn                       set_tam_attribute;
-    sai_get_tam_attribute_fn                       get_tam_attribute;
+    sai_create_tam_fn                                  create_tam;
+    sai_remove_tam_fn                                  remove_tam;
+    sai_set_tam_attribute_fn                           set_tam_attribute;
+    sai_get_tam_attribute_fn                           get_tam_attribute;
 
-    sai_create_tam_math_func_fn                    create_tam_math_func;
-    sai_remove_tam_math_func_fn                    remove_tam_math_func;
-    sai_set_tam_math_func_attribute_fn             set_tam_math_func_attribute;
-    sai_get_tam_math_func_attribute_fn             get_tam_math_func_attribute;
+    sai_create_tam_math_func_fn                        create_tam_math_func;
+    sai_remove_tam_math_func_fn                        remove_tam_math_func;
+    sai_set_tam_math_func_attribute_fn                 set_tam_math_func_attribute;
+    sai_get_tam_math_func_attribute_fn                 get_tam_math_func_attribute;
 
-    sai_create_tam_report_fn                       create_tam_report;
-    sai_remove_tam_report_fn                       remove_tam_report;
-    sai_set_tam_report_attribute_fn                set_tam_report_attribute;
-    sai_get_tam_report_attribute_fn                get_tam_report_attribute;
+    sai_create_tam_report_fn                           create_tam_report;
+    sai_remove_tam_report_fn                           remove_tam_report;
+    sai_set_tam_report_attribute_fn                    set_tam_report_attribute;
+    sai_get_tam_report_attribute_fn                    get_tam_report_attribute;
 
-    sai_create_tam_event_threshold_fn              create_tam_event_threshold;
-    sai_remove_tam_event_threshold_fn              remove_tam_event_threshold;
-    sai_set_tam_event_threshold_attribute_fn       set_tam_event_threshold_attribute;
-    sai_get_tam_event_threshold_attribute_fn       get_tam_event_threshold_attribute;
+    sai_create_tam_event_threshold_fn                  create_tam_event_threshold;
+    sai_remove_tam_event_threshold_fn                  remove_tam_event_threshold;
+    sai_set_tam_event_threshold_attribute_fn           set_tam_event_threshold_attribute;
+    sai_get_tam_event_threshold_attribute_fn           get_tam_event_threshold_attribute;
 
-    sai_create_tam_int_fn                          create_tam_int;
-    sai_remove_tam_int_fn                          remove_tam_int;
-    sai_set_tam_int_attribute_fn                   set_tam_int_attribute;
-    sai_get_tam_int_attribute_fn                   get_tam_int_attribute;
+    sai_create_tam_int_fn                              create_tam_int;
+    sai_remove_tam_int_fn                              remove_tam_int;
+    sai_set_tam_int_attribute_fn                       set_tam_int_attribute;
+    sai_get_tam_int_attribute_fn                       get_tam_int_attribute;
 
-    sai_create_tam_tel_type_fn                     create_tam_tel_type;
-    sai_remove_tam_tel_type_fn                     remove_tam_tel_type;
-    sai_set_tam_tel_type_attribute_fn              set_tam_tel_type_attribute;
-    sai_get_tam_tel_type_attribute_fn              get_tam_tel_type_attribute;
+    sai_create_tam_tel_type_fn                         create_tam_tel_type;
+    sai_remove_tam_tel_type_fn                         remove_tam_tel_type;
+    sai_set_tam_tel_type_attribute_fn                  set_tam_tel_type_attribute;
+    sai_get_tam_tel_type_attribute_fn                  get_tam_tel_type_attribute;
 
-    sai_create_tam_transport_fn                    create_tam_transport;
-    sai_remove_tam_transport_fn                    remove_tam_transport;
-    sai_set_tam_transport_attribute_fn             set_tam_transport_attribute;
-    sai_get_tam_transport_attribute_fn             get_tam_transport_attribute;
+    sai_create_tam_transport_fn                        create_tam_transport;
+    sai_remove_tam_transport_fn                        remove_tam_transport;
+    sai_set_tam_transport_attribute_fn                 set_tam_transport_attribute;
+    sai_get_tam_transport_attribute_fn                 get_tam_transport_attribute;
 
-    sai_create_tam_telemetry_fn                    create_tam_telemetry;
-    sai_remove_tam_telemetry_fn                    remove_tam_telemetry;
-    sai_set_tam_telemetry_attribute_fn             set_tam_telemetry_attribute;
-    sai_get_tam_telemetry_attribute_fn             get_tam_telemetry_attribute;
+    sai_create_tam_telemetry_fn                        create_tam_telemetry;
+    sai_remove_tam_telemetry_fn                        remove_tam_telemetry;
+    sai_set_tam_telemetry_attribute_fn                 set_tam_telemetry_attribute;
+    sai_get_tam_telemetry_attribute_fn                 get_tam_telemetry_attribute;
 
-    sai_create_tam_collector_fn                    create_tam_collector;
-    sai_remove_tam_collector_fn                    remove_tam_collector;
-    sai_set_tam_collector_attribute_fn             set_tam_collector_attribute;
-    sai_get_tam_collector_attribute_fn             get_tam_collector_attribute;
+    sai_create_tam_collector_fn                        create_tam_collector;
+    sai_remove_tam_collector_fn                        remove_tam_collector;
+    sai_set_tam_collector_attribute_fn                 set_tam_collector_attribute;
+    sai_get_tam_collector_attribute_fn                 get_tam_collector_attribute;
 
-    sai_create_tam_event_action_fn                 create_tam_event_action;
-    sai_remove_tam_event_action_fn                 remove_tam_event_action;
-    sai_set_tam_event_action_attribute_fn          set_tam_event_action_attribute;
-    sai_get_tam_event_action_attribute_fn          get_tam_event_action_attribute;
+    sai_create_tam_event_action_fn                     create_tam_event_action;
+    sai_remove_tam_event_action_fn                     remove_tam_event_action;
+    sai_set_tam_event_action_attribute_fn              set_tam_event_action_attribute;
+    sai_get_tam_event_action_attribute_fn              get_tam_event_action_attribute;
 
-    sai_create_tam_event_fn                        create_tam_event;
-    sai_remove_tam_event_fn                        remove_tam_event;
-    sai_set_tam_event_attribute_fn                 set_tam_event_attribute;
-    sai_get_tam_event_attribute_fn                 get_tam_event_attribute;
+    sai_create_tam_event_fn                            create_tam_event;
+    sai_remove_tam_event_fn                            remove_tam_event;
+    sai_set_tam_event_attribute_fn                     set_tam_event_attribute;
+    sai_get_tam_event_attribute_fn                     get_tam_event_attribute;
 
-    sai_create_tam_counter_subscription_fn         create_tam_counter_subscription;
-    sai_remove_tam_counter_subscription_fn         remove_tam_counter_subscription;
-    sai_set_tam_counter_subscription_attribute_fn  set_tam_counter_subscription_attribute;
-    sai_get_tam_counter_subscription_attribute_fn  get_tam_counter_subscription_attribute;
-    sai_bulk_object_create_fn                      create_tam_counter_subscriptions;
-    sai_bulk_object_remove_fn                      remove_tam_counter_subscriptions;
+    sai_create_tam_counter_subscription_fn             create_tam_counter_subscription;
+    sai_remove_tam_counter_subscription_fn             remove_tam_counter_subscription;
+    sai_set_tam_counter_subscription_attribute_fn      set_tam_counter_subscription_attribute;
+    sai_get_tam_counter_subscription_attribute_fn      get_tam_counter_subscription_attribute;
+    sai_bulk_object_create_fn                          create_tam_counter_subscriptions;
+    sai_bulk_object_remove_fn                          remove_tam_counter_subscriptions;
 
-    sai_create_tam_event_learn_entry_fn            create_tam_event_learn_entry;
-    sai_remove_tam_event_learn_entry_fn            remove_tam_event_learn_entry;
-    sai_set_tam_event_learn_entry_attribute_fn     set_tam_event_learn_entry_attribute;
-    sai_get_tam_event_learn_entry_attribute_fn     get_tam_event_learn_entry_attribute;
+    sai_create_tam_event_learn_entry_fn                create_tam_event_learn_entry;
+    sai_remove_tam_event_learn_entry_fn                remove_tam_event_learn_entry;
+    sai_set_tam_event_learn_entry_attribute_fn         set_tam_event_learn_entry_attribute;
+    sai_get_tam_event_learn_entry_attribute_fn         get_tam_event_learn_entry_attribute;
 
-    sai_get_tam_event_learn_entry_stats_fn         get_tam_event_learn_entry_stats;
-    sai_get_tam_event_learn_entry_stats_ext_fn     get_tam_event_learn_entry_stats_ext;
-    sai_clear_tam_event_learn_entry_stats_fn       clear_tam_event_learn_entry_stats;
-    sai_bulk_object_create_fn                      create_tam_event_learn_entrys;
-    sai_bulk_object_remove_fn                      remove_tam_event_learn_entrys;
+    sai_get_tam_event_learn_entry_stats_fn             get_tam_event_learn_entry_stats;
+    sai_get_tam_event_learn_entry_stats_ext_fn         get_tam_event_learn_entry_stats_ext;
+    sai_clear_tam_event_learn_entry_stats_fn           clear_tam_event_learn_entry_stats;
+    sai_bulk_object_create_fn                          create_tam_event_learn_entrys;
+    sai_bulk_object_remove_fn                          remove_tam_event_learn_entrys;
+
+    sai_create_tam_flow_auto_learn_profile_fn          create_tam_flow_auto_learn_profile;
+    sai_remove_tam_flow_auto_learn_profile_fn          remove_tam_flow_auto_learn_profile;
+    sai_set_tam_flow_auto_learn_profile_attribute_fn   set_tam_flow_auto_learn_profile_attribute;
+    sai_get_tam_flow_auto_learn_profile_attribute_fn   get_tam_flow_auto_learn_profile_attribute;
 } sai_tam_api_t;
 
 /**
