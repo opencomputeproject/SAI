@@ -307,6 +307,20 @@ typedef enum _sai_queue_attr_t
     SAI_QUEUE_ATTR_PKT_ENQUEUE_ENABLE,
 
     /**
+     * @brief Queue PFC deadlock recovery status
+     *
+     * True while PFC deadlock detection and recovery holds the queue in
+     * recovery. Unlike the deadlock event notifications, which are raised
+     * only when the queue enters or leaves recovery, this reports the
+     * current state, so a transition that happened while no notification
+     * could be delivered (for example during a warm reboot) can be detected.
+     *
+     * @type bool
+     * @flags READ_ONLY
+     */
+    SAI_QUEUE_ATTR_PFC_DLR_STATUS,
+
+    /**
      * @brief End of attributes
      */
     SAI_QUEUE_ATTR_END,
