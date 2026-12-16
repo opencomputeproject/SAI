@@ -4404,6 +4404,14 @@ void check_objects_for_loops_recursive(
             }
         }
 
+        if (m->objecttype == SAI_OBJECT_TYPE_NEXT_HOP)
+        {
+            if (m->attrid == SAI_NEXT_HOP_ATTR_UNDERLAY_NEXT_HOP_ID)
+            {
+                continue;
+            }
+        }
+
         if (m->objecttype == SAI_OBJECT_TYPE_PORT)
         {
             if (m->attrid == SAI_PORT_ATTR_EGRESS_MIRROR_SESSION ||
