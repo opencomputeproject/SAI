@@ -4616,6 +4616,23 @@ typedef enum _sai_port_stat_t
     /** SAI port stat PTP peer delay response followup timeouts */
     SAI_PORT_STAT_PTP_PDELAY_RESP_FOLLOWUP_TIMEOUT_COUNT,
 
+    /**
+     * @brief Count of 66-bit blocks decoded as error blocks by the receive PCS
+     * (e.g. IEEE 802.3 errored_block_count)
+     *
+     * Includes blocks with an invalid sync header, invalid control blocks
+     * and out-of-sequence blocks. Counted per port.
+     */
+    SAI_PORT_STAT_IF_IN_PCS_ERRORED_BLOCKS,
+
+    /**
+     * @brief Count of 66-bit blocks received with a sync header of 00 or 11
+     * (e.g. IEEE 802.3 ber_count)
+     *
+     * Block contents are not checked. Counted per port.
+     */
+    SAI_PORT_STAT_IF_IN_PCS_SYNC_HEADER_ERRORS,
+
     /** Port stat range end */
     SAI_PORT_STAT_END,
 
