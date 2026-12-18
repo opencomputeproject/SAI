@@ -71,6 +71,27 @@ typedef enum _sai_acl_ip_type_t
 } sai_acl_ip_type_t;
 
 /**
+ * @brief ACL table packet types
+ *
+ * Packet types that the entries of an ACL table may match.
+ */
+typedef enum _sai_acl_packet_type_t
+{
+    /** IPv4 packets */
+    SAI_ACL_PACKET_TYPE_IPV4,
+
+    /** IPv6 packets */
+    SAI_ACL_PACKET_TYPE_IPV6,
+
+    /** Non-IP packets */
+    SAI_ACL_PACKET_TYPE_NON_IP,
+
+    /** ARP packets, including ARP request and reply */
+    SAI_ACL_PACKET_TYPE_ARP
+
+} sai_acl_packet_type_t;
+
+/**
  * @brief ACL IP Fragment
  */
 typedef enum _sai_acl_ip_frag_t
@@ -693,6 +714,36 @@ typedef enum _sai_acl_table_attr_t
      * @default empty
      */
     SAI_ACL_TABLE_ATTR_ACL_ACTION_TYPE_LIST,
+
+    /**
+     * @brief ACL Table Packet Type list
+     *
+     * Packet types served by the ACL table, for example [IPV4, NON_IP, ARP].
+     * The list is an unordered set.
+     *
+     * Empty list:
+     * - The implementation determines the table's packet types through
+     * match-field-based derivation.
+     * - A get returns the empty list.
+     *
+     * Non-empty list:
+     * - The table serves only the listed packet types.
+     * - If an enabled match field applies to none of the listed packet types,
+     * create_acl_table fails with SAI_STATUS_INVALID_PARAMETER. The error
+     * identifies the offending attribute: the status is
+     * SAI_STATUS_INVALID_ATTRIBUTE_0 + i, where i is the index of the
+     * attribute in the list passed to create_acl_table.
+     * - If the requested packet types or combination cannot be realized,
+     * create_acl_table fails with SAI_STATUS_NOT_SUPPORTED.
+     *
+     * Duplicate values are not allowed: create_acl_table fails with
+     * SAI_STATUS_INVALID_PARAMETER.
+     *
+     * @type sai_s32_list_t sai_acl_packet_type_t
+     * @flags CREATE_ONLY
+     * @default empty
+     */
+    SAI_ACL_TABLE_ATTR_ACL_PACKET_TYPE_LIST,
 
     /*
      * Match fields [bool]
