@@ -7,6 +7,7 @@
 | 0.1     | 2026-09-01 | Anandhi Dhanabalan | Initial draft                                                                                     |
 | 0.2     | 2026-10-27 | Anandhi Dhanabalan, Gai Nachum | Replace single-value IP type with a list of packet types. ARP is an explicit packet type. Remove `ANY`. |
 | 0.3     | 2026-11-17 | Anandhi Dhanabalan, Gai Nachum | Add sections 1.2, 1.3, 2. Add packet type list; empty list keeps match-field derivation. Duplicates rejected. Add warm boot behavior. Make ARP a separate packet type. |
+| 0.4     | 2026-12-18 | Anandhi Dhanabalan | Community review: reject table creation when an enabled match field applies to no listed packet type. Reject entry creation when the entry IP type does not intersect the table's packet types.  |
 
 ---
 
@@ -28,7 +29,7 @@ The attribute enables:
 
 The attribute applies to all ACL stages and defines the table's packet types at table creation time:
 
-- **Non-empty list:** The configured list explicitly defines the packet types that the table serves, and match-field-based derivation does not apply. Match fields for packet types outside the list are allowed, but entries that use them never match.
+- **Non-empty list:** The configured list explicitly defines the packet types that the table serves, and match-field-based derivation does not apply. A match field that applies to none of the listed packet types makes table creation fail (Section 3.2).
 - **Empty list:** The attribute is not configured. The implementation determines the table's packet types through the existing match-field-based derivation, exactly as it does today.
 
 The packet type list does not change which table match fields are enabled or the meaning of entry qualifiers. It defines the scope of packet types within which the table's match fields and entries are evaluated (see Section 1.3).
@@ -69,11 +70,11 @@ The packet type list and the match fields have distinct roles, not overlapping o
 
 A packet matches an entry only if it is within the table's packet types and satisfies the entry's qualifiers. The match fields narrow the scope declared by the list; they never widen it.
 
-ACL table binding works the same way. Consider a table with the `SAI_ACL_TABLE_ATTR_FIELD_IN_PORTS` match field that is bound only to port 1 and port 2. An entry that qualifies on port 3 is accepted but never matches, because port 3 is outside the table's binding. Now consider a table with the packet type list `[IPV4]` and the `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` match field. An entry that qualifies on `SRC_IPV6` is accepted but never matches, because IPv6 is outside the table's packet types. In both cases SAI does not validate the qualifier against the scope, and the table is created successfully. The qualifier can only narrow the scope, never widen it.
+A mismatch between the packet type list and the match fields is an error. Now consider a table with the packet type list `[IPV4]` and the `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` match field. `SRC_IPV6` applies only to IPv6, which is outside the table's packet types. Table creation fails with `SAI_STATUS_INVALID_PARAMETER`, and the error identifies the offending attribute (`SAI_STATUS_INVALID_ATTRIBUTE_0 + i`; see Section 3.2). Likewise, an entry whose IP type does not intersect the table's packet types fails at entry creation (see Section 4).
 
-Some match fields apply to several packet types. For example, an L4 port applies to `IPV4` and `IPV6`, and `SAI_ACL_TABLE_ATTR_FIELD_ETHER_TYPE` applies to all of them. Such a field matches only the listed packet types.
+Some match fields apply to several packet types. For example, `SAI_ACL_TABLE_ATTR_FIELD_L4_SRC_PORT` applies to `IPV4` and `IPV6`, and `SAI_ACL_TABLE_ATTR_FIELD_ETHER_TYPE` applies to all packet types. Such a field matches only the listed packet types.
 
-The analogy describes how scope and filter combine. It does not mean the packet type list is configured or changed like a binding: the list is `CREATE_ONLY` and fixed for the life of the table.
+The packet type list is `CREATE_ONLY` and fixed for the life of the table.
 
 ---
 
@@ -92,7 +93,7 @@ ARP adds to this uncertainty: ASICs classify ARP differently (see Section 5.1), 
 Two more cases show the same problem:
 
 * **L2-only match fields.** A table with only `SAI_ACL_TABLE_ATTR_FIELD_ETHER_TYPE` and `SAI_ACL_TABLE_ATTR_FIELD_IN_PORTS` has no field that uniquely indicates the packet types. One implementation may build a key that can hit all packets, while another may build an IP-only or non-IP-only key. The same entries can then match on one platform and never match on another.
-* **IPv6-only match fields with `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE`.** The same problem applies to a table whose match fields are all IPv6, with `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE` enabled, and an entry with `SAI_ACL_IP_TYPE_ANY` and no other qualifiers. "Don't care" can be read as "match every packet", but an implementation that derives an IPv6 key from the match fields hits IPv6 packets only. The result depends on how the implementation derives the key.
+* **IPv6-only match fields with `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE`.** Without the attribute, the same problem applies to a table whose match fields are all IPv6, with `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE` enabled, and an entry with `SAI_ACL_IP_TYPE_ANY` and no other qualifiers. "Don't care" can be read as "match every packet", but an implementation that derives an IPv6 key from the match fields hits IPv6 packets only. The result depends on how the implementation derives the key.
 
 This proposal gives the NOS an explicit way to state the packet types of a table. If the new attribute is not configured, the implementation continues to determine the packet types from the table's match fields (see Section 4).
 
@@ -152,9 +153,12 @@ A list containing all four packet types explicitly requests a table that serves 
  *  - A get returns the empty list.
  *
  * Non-empty list:
- *  - The configured list explicitly defines the packet types served by
- *    the table.
  *  - The table serves only the listed packet types.
+ *  - If an enabled match field applies to none of the listed packet types,
+ *    create_acl_table fails with SAI_STATUS_INVALID_PARAMETER. The error
+ *    identifies the offending attribute: the status is
+ *    SAI_STATUS_INVALID_ATTRIBUTE_0 + i, where i is the index of the
+ *    attribute in the list passed to create_acl_table.
  *  - If the requested packet types or combination cannot be realized,
  *    create_acl_table fails with SAI_STATUS_NOT_SUPPORTED.
  *
@@ -170,10 +174,6 @@ SAI_ACL_TABLE_ATTR_ACL_PACKET_TYPE_LIST,
 
 **Match-field-based derivation** means the implementation determines the packet types handled by an ACL table based on the match fields enabled for that table. The specific method used for this derivation may vary between implementations.
 
-A match field applies to a packet type if it can be present in packets of that type; for example, `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` applies only to IPv6 packets, while `SAI_ACL_TABLE_ATTR_FIELD_ETHER_TYPE` applies to all packet types.
-
-Unlike `SAI_ACL_TABLE_ATTR_ACL_BIND_POINT_TYPE_LIST`, which does not define how duplicate values are handled, the duplicate rule above is explicit.
-
 ---
 
 # 4. Packet Types of a Table and Entry Matching
@@ -188,14 +188,39 @@ The existing entry IP type, `SAI_ACL_ENTRY_ATTR_FIELD_ACL_IP_TYPE`, still matche
 
 The packet types of an ACL table are determined as follows:
 
-1. **Non-empty configured packet type list:** The configured list defines the packet types that the table serves, and match-field-based derivation does not apply. Qualifiers outside the list never match (see Section 1.3).
+1. **Non-empty configured packet type list:** The configured list defines the packet types that the table serves, and match-field-based derivation does not apply. Match fields and entry IP types outside the list are rejected at creation (Sections 3.2 and 4; see also Section 1.3).
 2. **Empty packet type list:** An empty list means the attribute is not configured. The implementation determines the table's packet types through match-field-based derivation and selects table resources based on the enabled match fields, as it does today. This attribute does not change that behavior. A get operation on the attribute returns an empty list.
 
 **Entry IP type**
 
-The table-level packet type list does not introduce any validation during entry creation based on the entry's IP type. Entries continue to follow the existing SAI validation rules. If an accepted entry specifies an IP type that does not match any of the table's packet types, it never matches any packet. The proposal intentionally does not add such validation, either at entry creation or at table creation for match fields that fall outside the packet type list.
+The table below gives the packet types that each entry IP type (`SAI_ACL_ENTRY_ATTR_FIELD_ACL_IP_TYPE`) applies to.
 
-`SAI_ACL_IP_TYPE_ANY` remains a don't-care value for the entry IP type. It does not expand or override the packet types defined by a non-empty table packet type list, or the packet types determined through match-field-based derivation when the list is empty.
+| Entry IP type | Packet types it applies to |
+|---|---|
+| `SAI_ACL_IP_TYPE_ANY` | All packet types in the table's list |
+| `SAI_ACL_IP_TYPE_IP` | `IPV4`, `IPV6` |
+| `SAI_ACL_IP_TYPE_IPV4ANY` | `IPV4` |
+| `SAI_ACL_IP_TYPE_IPV6ANY` | `IPV6` |
+| `SAI_ACL_IP_TYPE_NON_IP` | `NON_IP` |
+| `SAI_ACL_IP_TYPE_NON_IPV4` | `IPV6`, `NON_IP` |
+| `SAI_ACL_IP_TYPE_NON_IPV6` | `IPV4`, `NON_IP` |
+| `SAI_ACL_IP_TYPE_ARP`, `SAI_ACL_IP_TYPE_ARP_REQUEST`, `SAI_ACL_IP_TYPE_ARP_REPLY` | `ARP` |
+
+Note: ARP is a separate packet type and is not included in `NON_IPV4` or `NON_IPV6`. Some implementations classify ARP with IPv4 packets, and others classify it with non-IP packets. The spec does not choose between these, so ARP is not placed in `NON_IPV4` or `NON_IPV6`, which would force one of them. An entry with `NON_IPV4` or `NON_IPV6` therefore does not match ARP packets. To match ARP, the table must include `ARP` in its list and the entry must use an ARP IP type.
+
+When the table's packet type list is non-empty, the entry IP type is checked against it at entry creation:
+
+* Let `E` be the packet types that the entry IP type applies to (table above), and `L` the table's packet type list.
+* For `SAI_ACL_IP_TYPE_ANY`, the effective set is `L`.
+* For any other IP type, the effective set is `E ∩ L` (the packet types in both sets).
+* If the effective set is empty, `create_acl_table_entry` fails with `SAI_STATUS_INVALID_PARAMETER` and identifies `SAI_ACL_ENTRY_ATTR_FIELD_ACL_IP_TYPE`.
+* If the effective set is non-empty, the entry is accepted and matches only the packets in the effective set. For example, with `L` = `[IPV4, NON_IP]`, an entry with `NON_IPV4` (`E` = `IPV6`, `NON_IP`) has the effective set `{NON_IP}`, so it matches `NON_IP` packets only.
+
+Partial overlap is accepted. The table's packet types are the scope, and the entry narrows it to the packet types that are in both sets.
+
+When the packet type list is empty, the attribute is not configured. No IP type check is applied, and entries follow the existing SAI validation rules and match-field-based derivation, as today.
+
+`SAI_ACL_IP_TYPE_ANY` remains a don't-care value. In a non-empty list, it matches every packet type in the list, and it does not match packet types outside the list. In an empty list, its meaning is unchanged.
 
 The following examples illustrate the expected table-creation and entry-matching behavior. `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE` is enabled for every table whose entries specify an IP type. The examples assume that the implementation supports the requested packet type combinations.
 
@@ -203,10 +228,9 @@ The following examples illustrate the expected table-creation and entry-matching
 |---|---|---|---|---|---|
 | **1. Entry IP type within table packet types** | `[IPV4, NON_IP]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP`, `SAI_ACL_TABLE_ATTR_FIELD_ETHER_TYPE` | `SAI_ACL_IP_TYPE_IPV4ANY` | Accepted | Matches IPv4 packets |
 | | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_ANY` | Accepted | Matches IPv4 packets only |
-| **2. Entry IP type outside table packet types** | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_IPV6ANY` | Accepted under existing entry-validation rules | Never matches |
-| | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_ARP` | Accepted under existing entry-validation rules | Never matches |
-| **3. Match fields outside the table packet types** | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_L4_SRC_PORT`, `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` | N/A; entry sets only `SAI_ACL_ENTRY_ATTR_FIELD_L4_SRC_PORT = 80` | Accepted | Matches IPv4 packets with source port 80; the IPv6-only field is unused |
-| | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_L4_SRC_PORT`, `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` | N/A; entry sets `SAI_ACL_ENTRY_ATTR_FIELD_SRC_IPV6` (with or without `SAI_ACL_ENTRY_ATTR_FIELD_L4_SRC_PORT`) | Accepted | Never matches (IPv6 is outside the table's packet types; such a configuration is a NOS misconfiguration) |
+| **2. Entry IP type outside table packet types** | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_IPV6ANY` | Entry creation fails with `SAI_STATUS_INVALID_PARAMETER` | Not applicable |
+| | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_ARP` | Entry creation fails with `SAI_STATUS_INVALID_PARAMETER` | Not applicable |
+| **3. Match fields outside the table packet types** | `[IPV4]` | `SAI_ACL_TABLE_ATTR_FIELD_L4_SRC_PORT`, `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` | N/A; entry sets only `SAI_ACL_ENTRY_ATTR_FIELD_L4_SRC_PORT = 80` | Table creation fails with `SAI_STATUS_INVALID_PARAMETER`, because `SRC_IPV6` applies only to IPv6 | Not applicable |
 | **4. Packet types derived (attribute not configured)** | Empty list | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IPV6` | None (entry has no qualifiers) | Accepted | Matches IPv6 packets only, if match-field-based derivation determines `IPV6` from the match fields |
 | | Empty list | `SAI_ACL_TABLE_ATTR_FIELD_SRC_IP` | `SAI_ACL_IP_TYPE_NON_IPV4` | Accepted under existing entry-validation rules | Never matches if match-field-based derivation determines only `IPV4` from the match fields |
 
@@ -228,7 +252,7 @@ Hardware classification of ARP differs between implementations. Some ASICs class
 
 Therefore:
 
-* ARP request, ARP reply and entries using `SAI_ACL_IP_TYPE_ARP`, `SAI_ACL_IP_TYPE_ARP_REQUEST` or `SAI_ACL_IP_TYPE_ARP_REPLY` match ARP packets only in tables whose packet types include `ARP`. In other tables, an entry using these IP-type values is subject to the existing entry-validation rules; if accepted, it never matches an ARP packet.
+* ARP request, ARP reply and entries using `SAI_ACL_IP_TYPE_ARP`, `SAI_ACL_IP_TYPE_ARP_REQUEST` or `SAI_ACL_IP_TYPE_ARP_REPLY` match ARP packets only in tables whose packet types include `ARP`. In a non-empty packet type list without `ARP`, an entry using these IP-type values fails at entry creation (Section 4). In a table with an empty list, the existing rules apply.
 * `IPV4` and `NON_IP` do not imply `ARP`.
 * The table needs resources for ARP according to the ASIC's classification. For example, `[IPV6, ARP]` may require IPv4 resources on one ASIC and non-IP resources on another. This is an implementation detail and is not visible to the NOS.
 
@@ -246,7 +270,7 @@ IPv6 does not use ARP. IPv6 address resolution uses Neighbor Discovery over ICMP
 | SONiC `MIRRORV6` (separated model) | `[IPV6]` |
 | Combined table serving all defined packet types | `[IPV4, IPV6, NON_IP, ARP]` |
 
-Note: SONiC registers `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE` for the `MIRROR` and `MIRRORV6` tables. If `MIRROR` rules need to match `SAI_ACL_IP_TYPE_ARP` through `SAI_ACL_ENTRY_ATTR_FIELD_ACL_IP_TYPE`, SONiC must configure `MIRROR` with `[IPV4, NON_IP, ARP]`, because `[IPV4, NON_IP]` does not include ARP.
+Note: SONiC registers `SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE` for the `MIRROR` and `MIRRORV6` tables. If `MIRROR` rules need to match `SAI_ACL_IP_TYPE_ARP` through `SAI_ACL_ENTRY_ATTR_FIELD_ACL_IP_TYPE`, SONiC must configure `MIRROR` with `[IPV4, NON_IP, ARP]`, because `[IPV4, NON_IP]` does not include ARP. With `[IPV4, NON_IP]`, an entry that uses `SAI_ACL_IP_TYPE_ARP` fails at entry creation.
 
 ---
 
@@ -271,21 +295,29 @@ Implementations that do not support this attribute shall indicate this through c
  * Create a SONiC MIRROR table: IPv4 and non-IP packets.
  *
  * The packet type list declares the scope of the table (see 1.3). The match
- * fields below are the filter within that scope. Match fields are not
- * validated against the list: a field that applies only to packet types
- * outside the list is accepted, and entries that set it never match.
+ * fields below are the filter within that scope. Every enabled match field
+ * must apply to at least one listed packet type. A field that applies only
+ * to packet types outside the list makes table creation fail with
+ * SAI_STATUS_INVALID_PARAMETER.
+ * An entry whose IP type does not intersect the list fails at entry creation.
  *
- * Try the packet type list first. If the implementation cannot realize it
- * (SAI_STATUS_NOT_SUPPORTED, or the attribute is not supported or not
- * implemented), retry without the list, which is the existing creation path.
- * The packet types of the table are then determined by match-field-based
- * derivation, as today, and may differ between implementations.
+ * If the implementation supports SAI_ACL_TABLE_ATTR_ACL_PACKET_TYPE_LIST (the
+ * capability is present), the list is passed and all checks in this proposal
+ * apply. A creation failure is reported to the NOS. The workflow does not retry
+ * without the list, because that would silently drop the declared scope.
  *
- * ARP entries would require SAI_ACL_PACKET_TYPE_ARP in the list (see 5.2).
+ * If the capability is absent, the list is not passed and the existing
+ * match-field-based derivation continues, so existing applications are not
+ * affected.
+ *
+ * ARP entries would require SAI_ACL_PACKET_TYPE_ARP in the list (see 5.1).
+ *
+ * SAI_STATUS_INVALID_PARAMETER means the list and the match fields disagree.
+ * It is a NOS misconfiguration, not an implementation limit. Fix the list or
+ * the match fields.
  */
 
 sai_status_t status;
-sai_attr_capability_t capability;
 sai_object_id_t acl_table_id;
 sai_attribute_t attrs[6];
 sai_int32_t bind_point = SAI_ACL_BIND_POINT_TYPE_PORT;
@@ -293,6 +325,7 @@ sai_int32_t packet_types[2] = {
     SAI_ACL_PACKET_TYPE_IPV4,
     SAI_ACL_PACKET_TYPE_NON_IP };
 uint32_t n = 0;
+sai_attr_capability_t capability;
 bool use_list;
 
 attrs[n].id = SAI_ACL_TABLE_ATTR_ACL_STAGE;
@@ -314,7 +347,7 @@ attrs[n++].value.booldata = true;
 attrs[n].id = SAI_ACL_TABLE_ATTR_FIELD_ACL_IP_TYPE;
 attrs[n++].value.booldata = true;
 
-/* Check attribute support */
+/* Check whether the implementation supports the packet type list. */
 use_list = (sai_query_attribute_capability(
                 switch_id,
                 SAI_OBJECT_TYPE_ACL_TABLE,
@@ -324,26 +357,37 @@ use_list = (sai_query_attribute_capability(
 
 if (use_list)
 {
-    /* Kept last so that the fallback can drop it. */
+    /* The packet type list is the last attribute. Its index is n - 1 after the increment below. */
     attrs[n].id = SAI_ACL_TABLE_ATTR_ACL_PACKET_TYPE_LIST;
     attrs[n].value.s32list.count = 2;
     attrs[n++].value.s32list.list = packet_types;
+
+    status = sai_acl_api->create_acl_table(&acl_table_id, switch_id, n, attrs);
+
+    if (status == SAI_STATUS_ATTR_NOT_SUPPORTED_0 + (n - 1) ||
+        status == SAI_STATUS_ATTR_NOT_IMPLEMENTED_0 + (n - 1))
+    {
+        /* The packet type list itself is rejected. Report it to the NOS.
+         * Do not retry without the list. */
+        report_error(status);
+    }
+    else if (status != SAI_STATUS_SUCCESS)
+    {
+        /* SAI_STATUS_NOT_SUPPORTED: a combination that cannot be realized.
+         * SAI_STATUS_INVALID_PARAMETER: the list and match fields disagree.
+         * Do not retry without the list. */
+        report_error(status);
+    }
 }
-
-status = sai_acl_api->create_acl_table(&acl_table_id, switch_id, n, attrs);
-
-if (use_list &&
-    (status == SAI_STATUS_NOT_SUPPORTED ||
-     SAI_STATUS_IS_ATTR_NOT_SUPPORTED(status) ||
-     SAI_STATUS_IS_ATTR_NOT_IMPLEMENTED(status)))
+else
 {
-    /* The list or its values are not supported: retry without the list.
-     * The table is created with match-field-based derivation. */
-    status = sai_acl_api->create_acl_table(&acl_table_id, switch_id, n - 1, attrs);
-}
+    /* Capability absent: the existing creation path, with match-field-based
+     * derivation. The list is not passed. */
+    status = sai_acl_api->create_acl_table(&acl_table_id, switch_id, n, attrs);
 
-if (status != SAI_STATUS_SUCCESS)
-{
-    report_error(status);
+    if (status != SAI_STATUS_SUCCESS)
+    {
+        report_error(status);
+    }
 }
 ```

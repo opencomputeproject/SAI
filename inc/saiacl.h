@@ -727,9 +727,12 @@ typedef enum _sai_acl_table_attr_t
      * - A get returns the empty list.
      *
      * Non-empty list:
-     * - The configured list explicitly defines the packet types served by
-     * the table.
      * - The table serves only the listed packet types.
+     * - If an enabled match field applies to none of the listed packet types,
+     * create_acl_table fails with SAI_STATUS_INVALID_PARAMETER. The error
+     * identifies the offending attribute: the status is
+     * SAI_STATUS_INVALID_ATTRIBUTE_0 + i, where i is the index of the
+     * attribute in the list passed to create_acl_table.
      * - If the requested packet types or combination cannot be realized,
      * create_acl_table fails with SAI_STATUS_NOT_SUPPORTED.
      *
