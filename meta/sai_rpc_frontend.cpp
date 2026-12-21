@@ -586,6 +586,14 @@ static std::string sai_ip6_t_to_thrift(const sai_ip6_t ip6)
 /**
  * @brief Convert SAI IP address format to Thrift IP address format
  */
+static std::string sai_mac_t_to_thrift(const sai_mac_t mac)
+{
+    char mac_str[18];
+    snprintf(mac_str, sizeof(mac_str), "%02x:%02x:%02x:%02x:%02x:%02x",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    return std::string(mac_str);
+}
+
 static void sai_ip_address_t_to_thrift(sai_thrift_ip_address_t &thrift_ip, const sai_ip_address_t ip)
 {
     if (ip.addr_family == SAI_IP_ADDR_FAMILY_IPV4)
@@ -796,6 +804,146 @@ void convert_attr_sai_to_thrift(
             }
             break;
 
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_BOOL:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.booldata = attr.value.aclfield.data.booldata;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_UINT8:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.u8 = attr.value.aclfield.data.u8;
+            thrift_attr.value.aclfield.mask.u8 = attr.value.aclfield.mask.u8;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_INT8:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.s8 = attr.value.aclfield.data.s8;
+            thrift_attr.value.aclfield.mask.s8 = attr.value.aclfield.mask.s8;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_UINT16:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.u16 = attr.value.aclfield.data.u16;
+            thrift_attr.value.aclfield.mask.u16 = attr.value.aclfield.mask.u16;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_INT16:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.s16 = attr.value.aclfield.data.s16;
+            thrift_attr.value.aclfield.mask.s16 = attr.value.aclfield.mask.s16;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_UINT32:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.u32 = attr.value.aclfield.data.u32;
+            thrift_attr.value.aclfield.mask.u32 = attr.value.aclfield.mask.u32;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_INT32:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.s32 = attr.value.aclfield.data.s32;
+            thrift_attr.value.aclfield.mask.s32 = attr.value.aclfield.mask.s32;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_MAC:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.mac = sai_mac_t_to_thrift(attr.value.aclfield.data.mac);
+            thrift_attr.value.aclfield.mask.mac = sai_mac_t_to_thrift(attr.value.aclfield.mask.mac);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_IPV4:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.ip4 = sai_ip4_t_to_thrift(attr.value.aclfield.data.ip4);
+            thrift_attr.value.aclfield.mask.ip4 = sai_ip4_t_to_thrift(attr.value.aclfield.mask.ip4);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_IPV6:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.ip6 = sai_ip6_t_to_thrift(attr.value.aclfield.data.ip6);
+            thrift_attr.value.aclfield.mask.ip6 = sai_ip6_t_to_thrift(attr.value.aclfield.mask.ip6);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_OBJECT_ID:
+            thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+            thrift_attr.value.aclfield.data.oid = attr.value.aclfield.data.oid;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_OBJECT_LIST:
+            {
+                thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+                for (unsigned int i = 0; i < attr.value.aclfield.data.objlist.count; i++)
+                {
+                    thrift_attr.value.aclfield.data.objlist.idlist.push_back(attr.value.aclfield.data.objlist.list[i]);
+                }
+                thrift_attr.value.aclfield.data.objlist.count = attr.value.aclfield.data.objlist.count;
+                free(attr.value.aclfield.data.objlist.list);
+            }
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_FIELD_DATA_UINT8_LIST:
+            {
+                thrift_attr.value.aclfield.enable = attr.value.aclfield.enable;
+                for (unsigned int i = 0; i < attr.value.aclfield.data.u8list.count; i++)
+                {
+                    thrift_attr.value.aclfield.data.u8list.uint8list.push_back(attr.value.aclfield.data.u8list.list[i]);
+                }
+                thrift_attr.value.aclfield.data.u8list.count = attr.value.aclfield.data.u8list.count;
+                for (unsigned int i = 0; i < attr.value.aclfield.mask.u8list.count; i++)
+                {
+                    thrift_attr.value.aclfield.mask.u8list.uint8list.push_back(attr.value.aclfield.mask.u8list.list[i]);
+                }
+                thrift_attr.value.aclfield.mask.u8list.count = attr.value.aclfield.mask.u8list.count;
+                free(attr.value.aclfield.data.u8list.list);
+                free(attr.value.aclfield.mask.u8list.list);
+            }
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_BOOL:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.booldata = attr.value.aclaction.parameter.booldata;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_UINT8:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.u8 = attr.value.aclaction.parameter.u8;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_INT8:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.s8 = attr.value.aclaction.parameter.s8;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_UINT16:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.u16 = attr.value.aclaction.parameter.u16;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_INT16:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.s16 = attr.value.aclaction.parameter.s16;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_UINT32:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.u32 = attr.value.aclaction.parameter.u32;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_INT32:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.s32 = attr.value.aclaction.parameter.s32;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_MAC:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.mac = sai_mac_t_to_thrift(attr.value.aclaction.parameter.mac);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_IPV4:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.ip4 = sai_ip4_t_to_thrift(attr.value.aclaction.parameter.ip4);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_IPV6:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.ip6 = sai_ip6_t_to_thrift(attr.value.aclaction.parameter.ip6);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_IP_ADDRESS:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            sai_ip_address_t_to_thrift(thrift_attr.value.aclaction.parameter.ipaddr, attr.value.aclaction.parameter.ipaddr);
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_OBJECT_ID:
+            thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+            thrift_attr.value.aclaction.parameter.oid = attr.value.aclaction.parameter.oid;
+            break;
+        case SAI_ATTR_VALUE_TYPE_ACL_ACTION_DATA_OBJECT_LIST:
+            {
+                thrift_attr.value.aclaction.enable = attr.value.aclaction.enable;
+                for (unsigned int i = 0; i < attr.value.aclaction.parameter.objlist.count; i++)
+                {
+                    thrift_attr.value.aclaction.parameter.objlist.idlist.push_back(attr.value.aclaction.parameter.objlist.list[i]);
+                }
+                thrift_attr.value.aclaction.parameter.objlist.count = attr.value.aclaction.parameter.objlist.count;
+                free(attr.value.aclaction.parameter.objlist.list);
+            }
+            break;
         case SAI_ATTR_VALUE_TYPE_ACL_CAPABILITY:
             {
                 for (unsigned int i = 0; i < attr.value.aclcapability.action_list.count; i++)
