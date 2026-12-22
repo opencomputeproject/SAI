@@ -2,6 +2,8 @@
 
 [%- unsupported_functions = '(bulk|send_hostif|recv_hostif|hostif_packet|mdio|register|execute_pon_action)' #TODO: all of them should be supported -%]
 
+[%- bulk_entry_functions = '^sai_bulk_(create|remove|set|get)_[a-z_0-9]+_entry(_attribute)?$' -%]
+
 [%- create_switch_function = 'create_switch' %]
 [%- remove_switch_function = 'remove_switch' %]
 
@@ -362,9 +364,128 @@ if ([% api %]_api->[% name = function.name; GET methods.$name %] == (void *)0) {
 
 [%- ######################################################################## -%]
 
+[%- # Bulk create/remove/set/get of entries: forwards to the SAI bulk API of the entry's API -%]
+[%- BLOCK bulk_entry_body -%]
+    [%- api = function.api; entry = function.object; bulk_op = function.operation -%]
+    [%- bulk_member = methods.$function_name -%]
+    [%- IF NOT bulk_member %]
+
+    // The SAI has no such bulk method.
+    sai_thrift_exception e;
+    e.status = SAI_STATUS_NOT_IMPLEMENTED;
+    throw e;
+    [%- ELSE %]
+
+    sai_status_t status = SAI_STATUS_SUCCESS;
+    sai_[% api %]_api_t *[% api %]_api = NULL;
+    const uint32_t count = (uint32_t)[% entry %].size();
+
+    status = sai_api_query(static_cast<sai_api_t>(SAI_API_[% api.upper %]), (void **)&[% api %]_api);
+    if (status != SAI_STATUS_SUCCESS) {
+      sai_thrift_exception e;
+      e.status = status;
+      throw e;
+    }
+
+    if ([% api %]_api->[% bulk_member %] == NULL) {
+      std::cerr << "NULL ptr: [% api %]_api->[% bulk_member %]" << std::endl;
+      sai_thrift_exception e;
+      e.status = SAI_STATUS_NOT_IMPLEMENTED;
+      throw e;
+    }
+
+    std::vector<sai_[% entry %]_t> sai_entries(count);
+    for (uint32_t i = 0; i < count; i++) {
+      sai_thrift_parse_[% entry %]([% entry %][i], &sai_entries[i]);
+    }
+
+    // Marks a slot the vendor did not write; replaced by the vendor's own return below.
+    const sai_status_t status_unset = (sai_status_t)INT32_MIN;
+    std::vector<sai_status_t> sai_statuses(count, status_unset);
+
+    [%- IF bulk_op == 'create' OR bulk_op == 'get' %]
+
+    // Counts are forwarded as sent; storage covers every attribute declared or provided.
+    std::vector<uint32_t> sai_attr_counts(count, 0);
+    uint64_t total_attrs = 0;
+    for (uint32_t i = 0; i < count && i < attr_count.size(); i++) {
+      sai_attr_counts[i] = (uint32_t)attr_count[i];
+      total_attrs += sai_attr_counts[i];
+    }
+        [%- IF bulk_op == 'get' %]
+
+    const std::vector<sai_thrift_attribute_t> &attr_vec = attr_list.attr_list;
+    std::vector<sai_attribute_t> sai_attrs(total_attrs > attr_vec.size() ? total_attrs : attr_vec.size());
+    sai_thrift_parse_[% entry %]_attributes(attr_vec, sai_attrs.data());
+
+    std::vector<sai_attribute_t *> sai_attr_ptrs(count);
+        [%- ELSE %]
+
+    std::vector<sai_attribute_t> sai_attrs(total_attrs > attr_list.size() ? total_attrs : attr_list.size());
+    sai_thrift_parse_[% entry %]_attributes(attr_list, sai_attrs.data());
+
+    std::vector<const sai_attribute_t *> sai_attr_ptrs(count);
+        [%- END %]
+    size_t attr_offset = 0;
+    for (uint32_t i = 0; i < count; i++) {
+      sai_attr_ptrs[i] = sai_attrs.data() + attr_offset;
+      attr_offset += sai_attr_counts[i];
+    }
+
+        [%- IF bulk_op == 'get' %]
+    status = [% api %]_api->[% bulk_member %](count, sai_entries.data(),
+                                          sai_attr_counts.data(), sai_attr_ptrs.data(),
+                                          static_cast<sai_bulk_op_error_mode_t>(mode),
+                                          sai_statuses.data());
+
+    sai_thrift_deparse_[% entry %]_attributes(sai_attrs.data(), (uint32_t)attr_vec.size(), attr_list_out.attr_list);
+        [%- ELSE %]
+    status = [% api %]_api->[% bulk_member %](count, sai_entries.data(),
+                                          sai_attr_counts.data(), sai_attr_ptrs.data(),
+                                          static_cast<sai_bulk_op_error_mode_t>(mode),
+                                          sai_statuses.data());
+        [%- END %]
+    [%- ELSIF bulk_op == 'set' %]
+
+    // One attribute per object; storage covers every object and every attribute provided.
+    std::vector<sai_attribute_t> sai_attrs(attr_list.size() > count ? attr_list.size() : count);
+    sai_thrift_parse_[% entry %]_attributes(attr_list, sai_attrs.data());
+
+    status = [% api %]_api->[% bulk_member %](count, sai_entries.data(), sai_attrs.data(),
+                                          static_cast<sai_bulk_op_error_mode_t>(mode),
+                                          sai_statuses.data());
+    [%- ELSE %]
+
+    status = [% api %]_api->[% bulk_member %](count, sai_entries.data(),
+                                          static_cast<sai_bulk_op_error_mode_t>(mode),
+                                          sai_statuses.data());
+    [%- END %]
+
+    // Every status returned comes from the vendor: per object, else its overall return.
+    [%- IF bulk_op == 'get' %]
+    std::vector<sai_thrift_status_t> statuses_out;
+    for (uint32_t i = 0; i < count; i++) {
+      statuses_out.push_back(sai_statuses[i] == status_unset ? status : sai_statuses[i]);
+    }
+    attr_list_out.__set_object_statuses(statuses_out);
+    [%- ELSE %]
+    for (uint32_t i = 0; i < count; i++) {
+      object_statuses_out.push_back(sai_statuses[i] == status_unset ? status : sai_statuses[i]);
+    }
+    [%- END %]
+
+    return;
+    [%- END %]
+[%- END -%]
+
+[%- ######################################################################## -%]
+
 [%- # This BLOCK is being processed by autogenerated template, based on Thrift skeleton -%]
 [%- BLOCK sai_rpc_function_body -%]
-    [%- IF function_name.match(unsupported_functions) %]
+    [%- IF function_name.match(bulk_entry_functions) %]
+        [%- PROCESS bulk_entry_body %]
+
+    [%- ELSIF function_name.match(unsupported_functions) %]
         [%- PROCESS function_unsupported %]
 
     [%- ELSIF function_name.match(sai_utils_functions) %]

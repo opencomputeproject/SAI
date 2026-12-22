@@ -1,5 +1,6 @@
 [% PROCESS "$templates_dir/sai_adapter_utils.tt" -%]
-[%- unsupported_functions = '(bulk|send_hostif|recv_hostif|hostif_packet|mdio|register)' #TODO: all of them should be supported -%]
+[%- bulk_functions = '^sai_bulk_(create|remove|set|get)_[a-z_0-9]+_entry(_attribute)?$' -%]
+[%- unsupported_functions = '^(?!sai_bulk_(?:create|remove|set|get)_[a-z_0-9]+_entry(?:_attribute)?$).*(bulk|send_hostif|recv_hostif|hostif_packet|mdio|register)' #TODO: all of them should be supported -%]
 
 [%- ######################################################################## -%]
 
@@ -489,6 +490,104 @@ client.[% function.thrift_name %](
 
 [%- ######################################################################## -%]
 
+[%- # Bulk create/remove/set/get of entries: one RPC for all entries, one status per entry -%]
+[%- BLOCK bulk_attr -%]
+        '[% attr.simple_name %]': ([% attr.name %], '[% attr.typename %]', [% IF function.operation == 'get' AND NOT attr.type.name.match('list|capability') %]False[% ELSE %]True[% END %]),
+        '[% attr.name %]': ([% attr.name %], '[% attr.typename %]', [% IF function.operation == 'get' AND NOT attr.type.name.match('list|capability') %]False[% ELSE %]True[% END %]),
+[%- END -%]
+
+[%- BLOCK bulk_attr_map -%]
+    attr_map = {
+    [%- IF function.operation == 'create' -%]
+        [%- FOREACH attr IN apis.$api.objects.${function.object}.attrs.mandatory %]
+[% PROCESS bulk_attr -%]
+        [%- END -%]
+    [%- END -%]
+    [%- FOREACH attr IN apis.$api.objects.${function.object}.attrs.${function.operation} %]
+[% PROCESS bulk_attr -%]
+    [%- END %]
+    }
+[%- END -%]
+
+[%- BLOCK bulk_function_body -%]
+    [%- PROCESS decorate_invocation_logger IF adapter_logger -%]
+    [%- indent = ' '; br = "\n     " _ indent.repeat(function.thrift_name.length) %]
+def [% function.thrift_name %](client,[% br %][% function.object %]
+    [%- IF function.operation == 'create' -%]
+,[% br %]attr_lists=None
+    [%- ELSIF function.operation != 'remove' -%]
+,[% br %]attr_lists
+    [%- END -%]
+,[% br %]mode=SAI_BULK_OP_ERROR_MODE_STOP_ON_ERROR):
+    """
+    [% function.name %]() - RPC client function implementation.
+
+    All entries are sent in one call and passed by the RPC server to the SAI as they are.
+
+    Args:
+        client (Client): SAI RPC client
+        [% function.object %](List[sai_thrift_[% function.object %]_t]): entries to [% function.operation %]
+    [%- IF function.operation == 'create' %]
+        attr_lists(Optional[List[Dict[str, Any]]]): attributes of the entries, one dict per entry.
+            A key is an attribute name as in sai_thrift_create_[% function.object %]()
+            arguments (or the full SAI attribute name), a value is the attribute value.
+            Attributes with value None are not sent. If None, no attributes are sent.
+    [%- ELSIF function.operation == 'set' %]
+        attr_lists(List[Dict[str, Any]]): the attribute to set, one dict per entry
+            with exactly one attribute: attribute name -> value.
+            A key is an attribute name as in sai_thrift_set_[% function.object %]_attribute()
+            arguments (or the full SAI attribute name).
+    [%- ELSIF function.operation == 'get' %]
+        attr_lists(List[Dict[str, Any]]): the attributes to get, one dict per entry:
+            attribute name -> True, as in sai_thrift_get_[% function.object %]_attribute()
+            arguments (or the full SAI attribute name). For list attributes
+            the value is the input list, as in the single get.
+    [%- END %]
+        mode(sai_thrift_bulk_op_error_mode_t): SAI_BULK_OP_ERROR_MODE_STOP_ON_ERROR
+            or SAI_BULK_OP_ERROR_MODE_IGNORE_ERROR
+
+    Returns:
+    [%- IF function.operation == 'get' %]
+        Tuple[List[sai_status_t], List[Optional[Dict[str, Any]]]]: the status of each entry,
+        as returned by the SAI, and its attributes as in the single get
+        (None if the status of the entry is not success).
+    [%- ELSE %]
+        List[sai_status_t]: the status of each entry, as returned by the SAI.
+    [%- END %]
+        sai_adapter.status holds the first status that is not success.
+
+    Raises:
+        sai_thrift_exception: If the call failed as a whole
+                              and sai_adapter.CATCH_EXCEPTIONS is False.
+    """
+    [%- IF function.operation == 'create' %]
+[% PROCESS bulk_attr_map %]
+    attr_count, attr_list = _sai_thrift_bulk_attributes(len([% function.object %]),
+                                                        attr_lists, attr_map)
+    return _sai_thrift_bulk_call('[% function.thrift_name %]', client,
+                                 len([% function.object %]), [% function.object %],
+                                 attr_count, attr_list, mode)
+    [%- ELSIF function.operation == 'set' %]
+[% PROCESS bulk_attr_map %]
+    attr_count, attr_list = _sai_thrift_bulk_attributes(len([% function.object %]),
+                                                        attr_lists, attr_map)
+    if attr_count != [1] * len([% function.object %]):
+        raise ValueError("exactly one attribute per entry is required")
+    return _sai_thrift_bulk_call('[% function.thrift_name %]', client,
+                                 len([% function.object %]), [% function.object %],
+                                 attr_list, mode)
+    [%- ELSIF function.operation == 'get' %]
+[% PROCESS bulk_attr_map %]
+    return _sai_thrift_bulk_get('[% function.thrift_name %]', client,
+                                [% function.object %], attr_lists, attr_map, mode)
+    [%- ELSE %]
+    return _sai_thrift_bulk_call('[% function.thrift_name %]', client,
+                                 len([% function.object %]), [% function.object %], mode)
+    [%- END %]
+[% END -%]
+
+[%- ######################################################################## -%]
+
 [%- # The body of the file: -%]
 # AUTOGENERATED FILE! DO NOT EDIT
 
@@ -535,6 +634,152 @@ def __getattr__(name):
 [%- PROCESS dev_utils IF dev_utils -%]
 [%- PROCESS invocation_logger IF adapter_logger -%]
 
+def _sai_thrift_bulk_attributes(count, attr_lists, attr_map):
+    """
+    Flatten per-entry attribute dicts into the (attr_count, attr_list)
+    arguments of a bulk RPC.
+
+    Args:
+        count(int): number of entries
+        attr_lists(Optional[List[Dict[str, Any]]]): attributes of each entry
+        attr_map(Dict[str, Tuple[int, str, bool]]): attribute name ->
+            (id, value field, send the value)
+    Returns:
+        Tuple[List[int], List[sai_thrift_attribute_t]]: attr_count, attr_list
+    """
+    if attr_lists is None:
+        attr_lists = [{} for _ in range(count)]
+    if len(attr_lists) != count:
+        raise ValueError("attr_lists has {} items, but there are {} entries".format(
+            len(attr_lists), count))
+
+    attr_count = []
+    attr_list = []
+    for attrs in attr_lists:
+        sent = 0
+        for name, value in attrs.items():
+            if value is None:
+                continue
+            if name not in attr_map:
+                raise ValueError("unknown attribute: {}".format(name))
+            attr_id, field, send_value = attr_map[name]
+            if send_value:
+                attr_list.append(sai_thrift_attribute_t(
+                    id=attr_id, value=sai_thrift_attribute_value_t(**{field: value})))
+            else:
+                attr_list.append(sai_thrift_attribute_t(id=attr_id))
+            sent += 1
+        attr_count.append(sent)
+    return attr_count, attr_list
+
+
+def _sai_thrift_bulk_rpc(rpc_name, client, args):
+    """
+    Call a bulk RPC.
+
+    Args:
+        rpc_name(str): the name of the client method
+        client (Client): SAI RPC client
+        args(Tuple): the RPC arguments
+    Returns:
+        Tuple[Any, Optional[int]]: the RPC result, or None and the status
+        of the exception that was caught
+    """
+    global sai_status
+    sai_status = SAI_STATUS_SUCCESS
+
+    try:
+        return getattr(client, rpc_name)(*args), None
+    except sai_thrift_exception as e:
+        sai_status = e.status
+        if SKIP_TEST_ON_EXPECTED_ERROR and sai_status in EXPECTED_ERROR_CODE:
+            reason = "SkipTest on expected error. {} with errorcode: {} error: {}".format(
+                rpc_name, sai_status, e)
+            print(reason)
+            testutils.skipped_test_count = 1
+            raise SkipTest(reason)
+        if CATCH_EXCEPTIONS:
+            return None, sai_status
+        raise
+
+
+def _sai_thrift_bulk_first_failure(statuses):
+    """
+    Set sai_status to the first status that is not success.
+
+    Args:
+        statuses(List[int]): the status of each entry
+    """
+    global sai_status
+    for status in statuses:
+        if status != SAI_STATUS_SUCCESS:
+            sai_status = status
+            break
+
+
+def _sai_thrift_bulk_call(rpc_name, client, count, *args):
+    """
+    Call a bulk create/remove/set RPC and return the status of each entry.
+
+    Args:
+        rpc_name(str): the name of the client method
+        client (Client): SAI RPC client
+        count(int): number of entries
+        args: the RPC arguments
+    Returns:
+        List[int]: the status of each entry
+    """
+    statuses, error = _sai_thrift_bulk_rpc(rpc_name, client, args)
+    if statuses is None:
+        return [error] * count
+
+    _sai_thrift_bulk_first_failure(statuses)
+    return statuses
+
+
+def _sai_thrift_bulk_get(rpc_name, client, entries, attr_lists, attr_map, mode):
+    """
+    Call a bulk get RPC and return the status and attributes of each entry.
+
+    Args:
+        rpc_name(str): the name of the client method
+        client (Client): SAI RPC client
+        entries(List): the entries
+        attr_lists(List[Dict[str, Any]]): the attributes to get, per entry
+        attr_map(Dict[str, Tuple[int, str, bool]]): see _sai_thrift_bulk_attributes()
+        mode(int): bulk operation error handling mode
+    Returns:
+        Tuple[List[int], List[Optional[Dict[str, Any]]]]: the status of each entry
+        and its attributes (None if the status is not success)
+    """
+    count = len(entries)
+    attr_count, attr_list = _sai_thrift_bulk_attributes(count, attr_lists, attr_map)
+    result, error = _sai_thrift_bulk_rpc(
+        rpc_name, client,
+        (entries, attr_count, sai_thrift_attribute_list_t(attr_list=attr_list), mode))
+    if result is None:
+        return [error] * count, [None] * count
+
+    statuses = list(result.object_statuses or [])
+    _sai_thrift_bulk_first_failure(statuses)
+
+    names = {}
+    for name, (attr_id, field, _) in attr_map.items():
+        names.setdefault(attr_id, []).append((name, field))
+
+    attrs = []
+    offset = 0
+    for index in range(count):
+        values = None
+        if index < len(statuses) and statuses[index] == SAI_STATUS_SUCCESS:
+            values = {}
+            for attr in result.attr_list[offset:offset + attr_count[index]]:
+                for name, field in names.get(attr.id, []):
+                    values[name] = getattr(attr.value, field)
+        offset += attr_count[index]
+        attrs.append(values)
+    return statuses, attrs
+
 [%- FOREACH api IN apis.keys.sort -%]
     [%- IF apis.$api.functions.size %]
 
@@ -543,7 +788,11 @@ def __getattr__(name):
         [%- has_attrs = apis.$api.objects.${function.object}.attrs.${function.operation}.size OR (function.operation == 'create' AND apis.$api.objects.${function.object}.attrs.mandatory) -%]
         [%- has_body = (function.operation != 'set' OR has_attrs) AND NOT function.name.match(unsupported_functions) %]
 
-            [%- PROCESS function_body %]
+            [%- IF function.name.match(bulk_functions) -%]
+                [%- PROCESS bulk_function_body -%]
+            [%- ELSE -%]
+                [%- PROCESS function_body -%]
+            [%- END -%]
         [%- END -%]
     [%- END -%]
 [% END -%]
